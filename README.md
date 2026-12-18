@@ -48,7 +48,7 @@ definition in the project is listed as a library call and not followed.
 | `line_number` | Line of the call in `caller_path` |
 | `call_type` | `project` (followed) or `library` (recorded only) |
 | `path` | File defining the called function or class; empty for library calls |
-| `called_func` | Called function or class (`__call__` when an object is called); for library calls, the call as written, e.g. `pytest.raises` |
+| `called_func` | Called function (`__call__` when an object is called, `ClassName.__init__` when one is created); for library calls, the call as written, e.g. `pytest.raises` |
 | `starting_line` | Line of its `def` or `class`; empty for library calls |
 | `total_line_number` | Number of lines in the definition, excluding decorators; empty for library calls |
 | `reason` | For library calls, `external` or `unresolved` (explained below) |
@@ -56,8 +56,10 @@ definition in the project is listed as a library call and not followed.
 Only the test's own calls: filter on `depth = 1`. Only project code: filter on
 `call_type = project`.
 
-Creating an object lists the class and, on the same line, any constructor the project
-defines for it (`__init__`, `__post_init__`, ...). Each function is followed once per test,
+Creating an object lists the constructor that runs, as `ClassName.__init__` (or `__new__`,
+`__post_init__`, `model_post_init`; one row each if the class has several). `ClassName` is
+the class being created, even if it inherits the constructor. If the project defines no
+constructor for it, the class itself is listed instead. Each function is followed once per test,
 at its smallest depth, so recursive functions do not loop.
 
 For library calls, `reason` is `external` (standard library or third-party, when Jedi

@@ -39,7 +39,10 @@ def main(argv: list[str] | None = None) -> None:
                 ]
                 if d := step.resolution.definition:
                     definition_path = d.path.relative_to(root).as_posix()
-                    target = ["project", definition_path, d.name, d.starting_line, d.total_lines, ""]
+                    target = [
+                        "project", definition_path, step.resolution.name,
+                        d.starting_line, d.total_lines, "",
+                    ]
                 else:
                     target = ["library", "", step.call.text, "", "", step.resolution.reason]
                 rows.append([*prefix, *target])

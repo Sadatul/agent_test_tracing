@@ -51,12 +51,12 @@ class Tracer:
                 if definition is not None and definition not in entered:
                     entered.add(definition)
                     queue.append(
-                        (depth + 1, definition.name, definition.path, self._callees_of(definition))
+                        (depth + 1, resolution.name, definition.path, self._callees_of(definition))
                     )
 
     def _analyze(self, definition: Definition) -> list[tuple[Call, Resolution]]:
         if definition.is_class:
-            return []  # Creating an object runs its constructor, which is listed separately.
+            return []  # No project constructor, so creating the object runs no project code.
         calls = calls_in_definition(definition.path, definition.starting_line)
         return self._resolve_all(definition.path, calls)
 
@@ -64,8 +64,15 @@ class Tracer:
         found = []
         for call in calls:
             resolution = self._resolver.resolve(path, call)
-            found.append((call, resolution))
-            if resolution.definition and resolution.definition.is_class:
+            called = resolution.definition
+            constructors = []
+            if called and called.is_class:
                 constructors = self._resolver.constructors(path, call)
-                found += [(call, Resolution(c)) for c in constructors]
+            if constructors:
+                # Creating an object runs these, so they are listed instead of the class.
+                found += [
+                    (call, Resolution(c, label=f"{called.name}.{c.name}")) for c in constructors
+                ]
+            else:
+                found.append((call, resolution))
         return found

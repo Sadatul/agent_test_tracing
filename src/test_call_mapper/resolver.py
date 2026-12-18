@@ -30,6 +30,12 @@ class Resolution:
 
     definition: Definition | None
     reason: str = ""
+    # Set for constructors, whose own name does not say which class is being created.
+    label: str = ""
+
+    @property
+    def name(self) -> str:
+        return self.label or self.definition.name
 
 
 def _source_order(name) -> tuple[str, int, int]:
