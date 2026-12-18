@@ -10,16 +10,10 @@ from .resolver import Resolver
 from .syntax import find_test_files, find_test_functions
 from .trace import Tracer
 
-CALL_COLUMNS = [
-    "test_func", "test_path", "line_number",
-    "path", "called_func", "starting_line", "total_line_number",
-]
-RECURSIVE_COLUMNS = [
+COLUMNS = [
     "test_func", "test_path", "depth", "caller_func", "caller_path", "line_number",
     "call_type", "path", "called_func", "starting_line", "total_line_number", "reason",
 ]
-CALL_TYPE = RECURSIVE_COLUMNS.index("call_type")
-SKIPPED_COLUMNS = ["test_func", "test_path", "line_number", "call", "reason"]
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -32,20 +26,12 @@ def main(argv: list[str] | None = None) -> None:
 
     tracer = Tracer(resolver)
 
-    calls, recursive, skipped, n_tests = [], [], [], 0
+    rows, n_tests = [], 0
     for i, path in enumerate(test_files, 1):
         test_path = path.relative_to(root).as_posix()
         print(f"[{i}/{len(test_files)}] {test_path}", flush=True)
         for test in find_test_functions(path):
             n_tests += 1
-            for call in test.calls:
-                prefix = [test.name, test_path, call.line]
-                result = resolver.resolve(path, call)
-                if d := result.definition:
-                    definition_path = d.path.relative_to(root).as_posix()
-                    calls.append([*prefix, definition_path, d.name, d.starting_line, d.total_lines])
-                else:
-                    skipped.append([*prefix, call.text, result.reason])
             for step in tracer.trace(test):
                 prefix = [
                     test.name, test_path, step.depth,
@@ -56,18 +42,15 @@ def main(argv: list[str] | None = None) -> None:
                     target = ["project", definition_path, d.name, d.starting_line, d.total_lines, ""]
                 else:
                     target = ["library", "", step.call.text, "", "", step.resolution.reason]
-                recursive.append([*prefix, *target])
+                rows.append([*prefix, *target])
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    _write_csv(args.output_dir / "test_calls.csv", CALL_COLUMNS, calls)
-    _write_csv(args.output_dir / "recursive_calls.csv", RECURSIVE_COLUMNS, recursive)
-    _write_csv(args.output_dir / "skipped_calls.csv", SKIPPED_COLUMNS, skipped)
-    n_library = sum(row[CALL_TYPE] == "library" for row in recursive)
+    output = args.output_dir / "recursive_calls.csv"
+    _write_csv(output, COLUMNS, rows)
+    n_library = sum(row[COLUMNS.index("call_type")] == "library" for row in rows)
     print(
-        f"{n_tests} tests in {len(test_files)} files: {len(calls)} direct project calls, "
-        f"{len(recursive) - n_library} including recursive calls, "
-        f"{n_library} library calls recorded but not followed. "
-        f"CSVs written to {args.output_dir}/"
+        f"{n_tests} tests in {len(test_files)} files: {len(rows) - n_library} project calls "
+        f"(followed), {n_library} library calls (recorded, not followed). Written to {output}"
     )
 
 

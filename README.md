@@ -1,7 +1,7 @@
 # test-call-mapper
 
-Finds every test function in a Python project, walks through each one, and writes
-a CSV of the project functions and classes it calls, with where each is defined.
+Finds every test function in a Python project, follows the calls it makes through the
+project's own code, and writes them to a CSV with where each called function is defined.
 
 [Tree-sitter](https://tree-sitter.github.io/tree-sitter/) finds the tests, calls and
 line counts. [Jedi](https://jedi.readthedocs.io/) works out which definition each call
@@ -27,7 +27,6 @@ uv run test-call-mapper targets/SWE-agent --test-file tests/test_parsing.py -o o
 ```
 
 ## Full run (whole SWE-agent test suite)
-
 ```bash
 uv run test-call-mapper targets/SWE-agent --source-path tools/windowed/lib -o output/swe-agent
 ```
@@ -37,40 +36,34 @@ uv run test-call-mapper targets/SWE-agent --source-path tools/windowed/lib -o ou
 
 ## Output
 
-`test_calls.csv` has one row per call to code in the project:
+The tool writes one file, `recursive_calls.csv`. It starts from each test and keeps
+following calls through the project's own code. Any call that does not lead to a
+definition in the project is listed as a library call and not followed.
 
 | Column | Meaning |
 | --- | --- |
-| `test_func` | Test function containing the call |
-| `test_path` | Test file |
-| `line_number` | Line of the call |
-| `path` | File defining the called function or class |
-| `called_func` | Called function or class (`__call__` when an object is called) |
-| `starting_line` | Line of its `def` or `class` |
-| `total_line_number` | Number of lines in the definition, excluding decorators |
-
-`recursive_calls.csv` starts from each test and keeps following calls through the
-project's own code. Any call that does not lead to a definition in the project is listed
-as a library call and not followed. Columns that differ from `test_calls.csv`:
-
-| Column | Meaning |
-| --- | --- |
+| `test_func`, `test_path` | Test function the trace started from, and its file |
 | `depth` | 1 = called by the test itself, 2 = called by one of those functions, and so on |
 | `caller_func`, `caller_path` | Function containing the call, and its file |
 | `line_number` | Line of the call in `caller_path` |
 | `call_type` | `project` (followed) or `library` (recorded only) |
-| `called_func` | For library calls, the call as written, e.g. `pytest.raises` |
-| `path`, `starting_line`, `total_line_number` | Empty for library calls |
+| `path` | File defining the called function or class; empty for library calls |
+| `called_func` | Called function or class (`__call__` when an object is called); for library calls, the call as written, e.g. `pytest.raises` |
+| `starting_line` | Line of its `def` or `class`; empty for library calls |
+| `total_line_number` | Number of lines in the definition, excluding decorators; empty for library calls |
 | `reason` | For library calls, `external` or `unresolved` (explained below) |
+
+Only the test's own calls: filter on `depth = 1`. Only project code: filter on
+`call_type = project`.
 
 Creating an object lists the class and, on the same line, any constructor the project
 defines for it (`__init__`, `__post_init__`, ...). Each function is followed once per test,
 at its smallest depth, so recursive functions do not loop.
 
-`skipped_calls.csv` lists the calls left out of `test_calls.csv`. The `reason` is `external`
-(standard library or third-party, when Jedi can identify it) or `unresolved` (no
-definition found). Uninstalled packages are `unresolved`, as are project calls that
-Jedi cannot infer, so check this file before treating the results as complete.
+For library calls, `reason` is `external` (standard library or third-party, when Jedi
+can identify it) or `unresolved` (no definition found). Uninstalled packages are
+`unresolved`, as are project calls that Jedi cannot infer, so check those rows before
+treating the results as complete.
 
 ## Limitations
 
@@ -83,6 +76,8 @@ Jedi cannot infer, so check this file before treating the results as complete.
   file and line is used.
 
 ## Layout
+
+For a step-by-step walkthrough of the code, see [guide.md](guide.md).
 
 ```
 src/test_call_mapper/
