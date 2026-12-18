@@ -1,0 +1,18 @@
+[project]
+name = "test-call-mapper"
+version = "0.1.0"
+description = "Map every function call in a Python test suite to the definition it exercises"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "jedi>=0.19.2",
+    "tree-sitter>=0.25",
+    "tree-sitter-python>=0.25",
+]
+
+[project.scripts]
+test-call-mapper = "test_call_mapper.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

@@ -1,0 +1,7 @@
+AIAgent_Bug_Detection.pdf
+.venv/
+__pycache__/
+.pytest_cache/
+# Cloned repositories under analysis, and generated CSVs
+/targets/
+/output/
