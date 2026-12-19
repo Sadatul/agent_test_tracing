@@ -87,6 +87,15 @@ class Resolver:
         ]
         return [d for n in names if (d := self._project_definition(n, path)) and not d.is_class]
 
+    def imported(self, path: Path, line: int, column: int) -> list[tuple[Path, int]]:
+        """Return the project file and line that an imported name or module comes from."""
+        names = self._script(path).goto(line, column, follow_imports=True)
+        return [
+            (n.module_path, n.line or 1)
+            for n in sorted(names, key=_source_order)
+            if n.module_path is not None and self._is_project_file(n.module_path)
+        ]
+
     def _attribute(self, path: Path, call: Call, attribute: str) -> list:
         """Look up `x.<attribute>` for a call `x(...)`, e.g. `x.__call__` on an instance.
 
@@ -106,9 +115,13 @@ class Resolver:
         found = name.module_path
         if found is not None and found.name == _PROBE_NAME:
             found = path
-        if found is None or name.line is None or not found.is_relative_to(self.root):
+        if found is None or name.line is None or not self._is_project_file(found):
             return None
-        if any(part.startswith(".") for part in found.relative_to(self.root).parts):
-            return None  # e.g. a .venv inside the target
         span = self._spans(found).get(name.line)
         return Definition(found, name.name, *span) if span else None
+
+    def _is_project_file(self, path: Path) -> bool:
+        # Hidden folders are excluded, e.g. a .venv inside the target.
+        return path.is_relative_to(self.root) and not any(
+            part.startswith(".") for part in path.relative_to(self.root).parts
+        )

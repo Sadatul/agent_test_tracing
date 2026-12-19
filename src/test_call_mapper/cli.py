@@ -13,6 +13,7 @@ from .trace import Tracer
 COLUMNS = [
     "test_func", "test_path", "depth", "caller_func", "caller_path", "line_number",
     "call_type", "path", "called_func", "starting_line", "total_line_number", "reason",
+    "note",
 ]
 
 
@@ -45,15 +46,17 @@ def main(argv: list[str] | None = None) -> None:
                     ]
                 else:
                     target = ["library", "", step.call.text, "", "", step.resolution.reason]
-                rows.append([*prefix, *target])
+                rows.append([*prefix, *target, step.note])
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     output = args.output_dir / "recursive_calls.csv"
     _write_csv(output, COLUMNS, rows)
     n_library = sum(row[COLUMNS.index("call_type")] == "library" for row in rows)
+    n_fixture = sum(row[COLUMNS.index("note")] == "fixture" for row in rows)
     print(
         f"{n_tests} tests in {len(test_files)} files: {len(rows) - n_library} project calls "
-        f"(followed), {n_library} library calls (recorded, not followed). Written to {output}"
+        f"(followed), {n_library} library calls (recorded, not followed). "
+        f"{n_fixture} of these come from fixtures. Written to {output}"
     )
 
 

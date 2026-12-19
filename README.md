@@ -1,7 +1,8 @@
 # test-call-mapper
 
-Finds every test function in a Python project, follows the calls it makes through the
-project's own code, and writes them to a CSV with where each called function is defined.
+Finds every test function in a Python project, follows the calls that it and its pytest
+fixtures make through the project's own code, and writes them to a CSV with where each
+called function is defined.
 
 [Tree-sitter](https://tree-sitter.github.io/tree-sitter/) finds the tests, calls and
 line counts. [Jedi](https://jedi.readthedocs.io/) works out which definition each call
@@ -52,8 +53,9 @@ definition in the project is listed as a library call and not followed.
 | `starting_line` | Line of its `def` or `class`; empty for library calls |
 | `total_line_number` | Number of lines in the definition, excluding decorators; empty for library calls |
 | `reason` | For library calls, `external` or `unresolved` (explained below) |
+| `note` | `fixture` if only the test's fixtures reach this call; otherwise empty |
 
-Only the test's own calls: filter on `depth = 1`. Only project code: filter on
+Only the test's own calls: filter on `depth = 1` and an empty `note`. Only project code: filter on
 `call_type = project`.
 
 Creating an object lists the constructor that runs, as `ClassName.__init__` (or `__new__`,
@@ -67,9 +69,16 @@ can identify it) or `unresolved` (no definition found). Uninstalled packages are
 `unresolved`, as are project calls that Jedi cannot infer, so check those rows before
 treating the results as complete.
 
+Fixtures get a row at depth 1, with the test as the caller and the line of the parameter
+that asks for them. Their calls, including teardown after `yield`, follow from depth 2.
+A function that the test also reaches by itself is followed there, not under the fixture.
+pytest's own fixtures, such as `tmp_path`, are `library` rows.
+
 ## Limitations
 
-- Calls made by fixtures, decorators, property access or `with`/operator methods are not
+- Fixtures from `getfixturevalue(...)`, `pytest_plugins`, installed plugins or a base test
+  class are not followed, nor are hooks such as `setup_method`.
+- Calls made by decorators, property access or `with`/operator methods are not
   followed.
 - A call through an abstract base class leads to the base method, not its overrides.
 - A project call that Jedi cannot resolve is listed as `library` with reason `unresolved`,
@@ -85,6 +94,8 @@ For a step-by-step walkthrough of the code, see [guide.md](guide.md).
 src/test_call_mapper/
   syntax.py    tree-sitter: test discovery, calls, line counts
   resolver.py  Jedi: call -> definition
+  fixtures.py  pytest rules: fixture name -> fixture
   trace.py     recursive tracing from each test
   cli.py       command line and CSV output
+tests/         run with `uv run python -m unittest discover tests`
 ```
